@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Smart Farming Assistant",
+    "slug": "smart-farming-assistant-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#F4FAF3"
+    },
+    "android": {
+      "package": "com.smartfarming.assistant",
+      "adaptiveIcon": {
+        "backgroundColor": "#EAF5EC"
+      }
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.smartfarming.assistant"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Smart Farming Assistant to access crop photos for disease detection.",
+          "cameraPermission": "Allow Smart Farming Assistant to take crop photos."
+        }
+      ],
+      "expo-status-bar"
+    ]
+  }
+}
