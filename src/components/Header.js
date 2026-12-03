@@ -1,5 +1,6 @@
 
 import React from "react";
+
 import {
   View,
   Text,
@@ -8,6 +9,8 @@ import {
 } from "react-native";
 
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import COLORS from "../constants/colors";
 
 const Header = ({
@@ -17,8 +20,17 @@ const Header = ({
   rightIcon,
   onRightPress
 }) => {
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        {
+          paddingTop: Math.max(insets.top, 8) + 6
+        }
+      ]}
+    >
       <View style={styles.leftSection}>
         {onBack ? (
           <TouchableOpacity
@@ -35,10 +47,17 @@ const Header = ({
         ) : null}
 
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>{title}</Text>
+          <Text
+            style={styles.title}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
 
           {subtitle ? (
-            <Text style={styles.subtitle}>{subtitle}</Text>
+            <Text style={styles.subtitle}>
+              {subtitle}
+            </Text>
           ) : null}
         </View>
       </View>
@@ -63,18 +82,20 @@ const Header = ({
 const styles = StyleSheet.create({
   container: {
     width: "100%",
-    minHeight: 65,
+    minHeight: 75,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 10,
+    paddingBottom: 12,
     marginBottom: 12
   },
+
   leftSection: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center"
   },
+
   backButton: {
     width: 42,
     height: 42,
@@ -84,19 +105,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: 12
   },
+
   titleContainer: {
     flex: 1
   },
+
   title: {
     fontSize: 22,
     fontWeight: "700",
     color: COLORS.text
   },
+
   subtitle: {
     fontSize: 13,
     color: COLORS.secondaryText,
     marginTop: 4
   },
+
   rightButton: {
     width: 42,
     height: 42,

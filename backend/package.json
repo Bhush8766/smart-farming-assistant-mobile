@@ -1,4 +1,3 @@
-
 {
   "name": "smart-farming-assistant-backend",
   "version": "1.0.0",
@@ -16,7 +15,8 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.13.2",
-    "multer": "^2.0.0"
+    "multer": "^2.0.0",
+    "node-cron": "^4.6.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.9"

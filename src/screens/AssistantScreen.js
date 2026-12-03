@@ -1,5 +1,10 @@
 
-import React, { useState, useRef, useEffect } from "react";
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useCallback
+} from "react";
 
 import {
   View,
@@ -15,6 +20,12 @@ import {
 
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
+import * as Speech from "expo-speech";
+
+import {
+  ExpoSpeechRecognitionModule,
+  useSpeechRecognitionEvent
+} from "expo-speech-recognition";
 
 import COLORS from "../constants/colors";
 import Header from "../components/Header";
@@ -39,7 +50,13 @@ const assistantTranslations = {
     error:
       "Unable to connect to the AI assistant. Please check your internet connection and try again.",
     fallback:
-      "Sorry, I could not generate a response. Please try again."
+      "Sorry, I could not generate a response. Please try again.",
+    listening: "Listening... Speak now",
+    microphonePermission: "Microphone permission is required.",
+    voiceError: "Voice recognition failed. Please try again.",
+    noSpeech: "No speech detected. Please try again.",
+    speak: "Listen to answer",
+    stopSpeaking: "Stop speaking"
   },
 
   mr: {
@@ -60,7 +77,13 @@ const assistantTranslations = {
     error:
       "AI सहाय्यकाशी संपर्क साधता आला नाही. कृपया इंटरनेट कनेक्शन तपासून पुन्हा प्रयत्न करा.",
     fallback:
-      "क्षमस्व, उत्तर तयार करता आले नाही. कृपया पुन्हा प्रयत्न करा."
+      "क्षमस्व, उत्तर तयार करता आले नाही. कृपया पुन्हा प्रयत्न करा.",
+    listening: "ऐकत आहे... आता बोला",
+    microphonePermission: "मायक्रोफोनची परवानगी आवश्यक आहे.",
+    voiceError: "आवाज ओळखता आला नाही. पुन्हा प्रयत्न करा.",
+    noSpeech: "आवाज ऐकू आला नाही. पुन्हा प्रयत्न करा.",
+    speak: "उत्तर ऐका",
+    stopSpeaking: "बोलणे थांबवा"
   },
 
   hi: {
@@ -81,7 +104,13 @@ const assistantTranslations = {
     error:
       "AI सहायक से कनेक्ट नहीं हो सका। कृपया इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।",
     fallback:
-      "क्षमा करें, उत्तर तैयार नहीं हो सका। कृपया पुनः प्रयास करें।"
+      "क्षमा करें, उत्तर तैयार नहीं हो सका। कृपया पुनः प्रयास करें।",
+    listening: "सुन रहा है... अब बोलें",
+    microphonePermission: "माइक्रोफोन की अनुमति आवश्यक है।",
+    voiceError: "आवाज पहचानने में समस्या हुई। पुनः प्रयास करें।",
+    noSpeech: "कोई आवाज नहीं मिली। पुनः प्रयास करें।",
+    speak: "जवाब सुनें",
+    stopSpeaking: "बोलना बंद करें"
   }
 };
 
@@ -89,6 +118,12 @@ const languageNames = {
   en: "English",
   mr: "Marathi",
   hi: "Hindi"
+};
+
+const speechLocales = {
+  en: "en-IN",
+  mr: "mr-IN",
+  hi: "hi-IN"
 };
 
 export default function AssistantScreen({ navigation }) {
@@ -99,7 +134,11 @@ export default function AssistantScreen({ navigation }) {
   ).split("-")[0];
 
   const labels =
-    assistantTranslations[language] || assistantTranslations.en;
+    assistantTranslations[language] ||
+    assistantTranslations.en;
+
+  const speechLocale =
+    speechLocales[language] || "en-IN";
 
   const [message, setMessage] = useState("");
 
@@ -112,10 +151,54 @@ export default function AssistantScreen({ navigation }) {
   ]);
 
   const [loading, setLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState(null);
+  const [voiceError, setVoiceError] = useState("");
 
   const flatListRef = useRef(null);
 
-  // Update the welcome message if the user changes app language.
+  // Speech recognition event listeners
+  useSpeechRecognitionEvent("start", () => {
+    setIsListening(true);
+    setVoiceError("");
+  });
+
+  useSpeechRecognitionEvent("end", () => {
+    setIsListening(false);
+  });
+
+  useSpeechRecognitionEvent("result", (event) => {
+    const transcript = event.results?.[0]?.transcript;
+
+    if (transcript) {
+      setMessage(transcript);
+      setVoiceError("");
+    }
+  });
+
+  useSpeechRecognitionEvent("error", (event) => {
+    setIsListening(false);
+
+    if (event.error === "aborted") {
+      return;
+    }
+
+    if (event.error === "no-speech") {
+      setVoiceError(labels.noSpeech);
+      return;
+    }
+
+    if (event.error === "not-allowed") {
+      setVoiceError(labels.microphonePermission);
+      return;
+    }
+
+    console.log("Speech Recognition Error:", event);
+
+    setVoiceError(labels.voiceError);
+  });
+
+  // Update welcome message when app language changes.
   useEffect(() => {
     setMessages((previous) => {
       if (
@@ -134,10 +217,105 @@ export default function AssistantScreen({ navigation }) {
     });
   }, [labels.welcome]);
 
+  // Stop speech when leaving this screen.
+  useEffect(() => {
+    return () => {
+      Speech.stop();
+
+      try {
+        ExpoSpeechRecognitionModule.abort();
+      } catch (error) {
+        // Recognition may already be stopped.
+      }
+    };
+  }, []);
+
+  // Start or stop voice recognition.
+  const toggleVoiceRecognition = async () => {
+    if (isListening) {
+      ExpoSpeechRecognitionModule.stop();
+      return;
+    }
+
+    if (loading) return;
+
+    try {
+      setVoiceError("");
+
+      Speech.stop();
+      setSpeakingId(null);
+
+      const permission =
+        await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+
+      if (!permission.granted) {
+        setVoiceError(labels.microphonePermission);
+        return;
+      }
+
+      ExpoSpeechRecognitionModule.start({
+        lang: speechLocale,
+        interimResults: false,
+        continuous: false,
+        maxAlternatives: 1
+      });
+    } catch (error) {
+      console.log("Voice Start Error:", error);
+      setIsListening(false);
+      setVoiceError(labels.voiceError);
+    }
+  };
+
+  // Read an AI response aloud.
+  const speakMessage = async (item) => {
+    try {
+      if (speakingId === item.id) {
+        await Speech.stop();
+        setSpeakingId(null);
+        return;
+      }
+
+      await Speech.stop();
+
+      setSpeakingId(item.id);
+
+      Speech.speak(item.text, {
+        language: speechLocale,
+        rate: 0.9,
+        pitch: 1.0,
+
+        onDone: () => {
+          setSpeakingId(null);
+        },
+
+        onStopped: () => {
+          setSpeakingId(null);
+        },
+
+        onError: (error) => {
+          console.log("Text to Speech Error:", error);
+          setSpeakingId(null);
+        }
+      });
+    } catch (error) {
+      console.log("Speech Error:", error);
+      setSpeakingId(null);
+    }
+  };
+
+  // Send question to existing AI backend.
   const sendMessage = async (customMessage) => {
     const question = (customMessage || message).trim();
 
     if (!question || loading) return;
+
+    if (isListening) {
+      ExpoSpeechRecognitionModule.stop();
+    }
+
+    await Speech.stop();
+    setSpeakingId(null);
+    setVoiceError("");
 
     const userMessage = {
       id: Date.now().toString(),
@@ -157,11 +335,7 @@ export default function AssistantScreen({ navigation }) {
       const response = await api.post("/ai/chat", {
         message: question,
         question: question,
-
-        // Selected app language sent to backend.
         language: language,
-
-        // Full language name for AI prompt instructions.
         preferredLanguage:
           languageNames[language] || "English"
       });
@@ -216,8 +390,10 @@ export default function AssistantScreen({ navigation }) {
     }
   };
 
+  // Render individual chat message.
   const renderMessage = ({ item }) => {
     const isUser = item.sender === "user";
+    const isSpeaking = speakingId === item.id;
 
     return (
       <View
@@ -250,6 +426,26 @@ export default function AssistantScreen({ navigation }) {
           >
             {item.text}
           </Text>
+
+          {!isUser && (
+            <TouchableOpacity
+              style={styles.speakButton}
+              onPress={() => speakMessage(item)}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name={isSpeaking ? "stop-circle" : "volume-high"}
+                size={17}
+                color={COLORS.primary}
+              />
+
+              <Text style={styles.speakText}>
+                {isSpeaking
+                  ? labels.stopSpeaking
+                  : labels.speak}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         {isUser && (
@@ -345,6 +541,26 @@ export default function AssistantScreen({ navigation }) {
         </View>
       )}
 
+      {voiceError ? (
+        <Text style={styles.voiceError}>
+          {voiceError}
+        </Text>
+      ) : null}
+
+      {isListening && (
+        <View style={styles.listeningContainer}>
+          <Ionicons
+            name="radio"
+            size={17}
+            color={COLORS.primary}
+          />
+
+          <Text style={styles.listeningText}>
+            {labels.listening}
+          </Text>
+        </View>
+      )}
+
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
@@ -356,6 +572,23 @@ export default function AssistantScreen({ navigation }) {
           maxLength={1000}
           editable={!loading}
         />
+
+        <TouchableOpacity
+          style={[
+            styles.micButton,
+            isListening && styles.activeMicButton
+          ]}
+          onPress={toggleVoiceRecognition}
+          disabled={loading}
+          activeOpacity={0.7}
+          accessibilityLabel="Voice input"
+        >
+          <Ionicons
+            name={isListening ? "mic" : "mic-outline"}
+            size={21}
+            color={COLORS.white}
+          />
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={[
@@ -476,6 +709,22 @@ const styles = StyleSheet.create({
     color: COLORS.white
   },
 
+  speakButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border
+  },
+
+  speakText: {
+    color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: "600",
+    marginLeft: 6
+  },
+
   typingContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -522,6 +771,27 @@ const styles = StyleSheet.create({
     flex: 1
   },
 
+  voiceError: {
+    color: COLORS.danger,
+    fontSize: 12,
+    paddingHorizontal: 15,
+    paddingBottom: 8
+  },
+
+  listeningContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 9
+  },
+
+  listeningText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: "600",
+    marginLeft: 7
+  },
+
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -543,14 +813,28 @@ const styles = StyleSheet.create({
     color: COLORS.text
   },
 
+  micButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: COLORS.info,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 7
+  },
+
+  activeMicButton: {
+    backgroundColor: COLORS.danger
+  },
+
   sendButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 13,
     backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 10
+    marginLeft: 7
   },
 
   disabledButton: {

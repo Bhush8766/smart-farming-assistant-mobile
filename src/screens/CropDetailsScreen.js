@@ -42,6 +42,7 @@ const translations = {
     error: "Error",
     success: "Success",
     loadError: "Unable to load crop details.",
+    retry: "Retry",
     updateSuccess: "Crop details updated successfully.",
     updateError: "Unable to update crop details.",
     deleteConfirm: "Are you sure you want to delete this crop?",
@@ -77,6 +78,7 @@ const translations = {
     error: "त्रुटी",
     success: "यशस्वी",
     loadError: "पिकाची माहिती लोड करता आली नाही.",
+    retry: "पुन्हा प्रयत्न करा",
     updateSuccess: "पिकाची माहिती यशस्वीरित्या अपडेट झाली.",
     updateError: "पिकाची माहिती अपडेट करता आली नाही.",
     deleteConfirm: "तुम्हाला हे पीक हटवायचे आहे का?",
@@ -112,6 +114,7 @@ const translations = {
     error: "त्रुटि",
     success: "सफलता",
     loadError: "फसल का विवरण लोड नहीं हो सका।",
+    retry: "पुनः प्रयास करें",
     updateSuccess: "फसल का विवरण सफलतापूर्वक अपडेट हुआ।",
     updateError: "फसल का विवरण अपडेट नहीं हो सका।",
     deleteConfirm: "क्या आप इस फसल को हटाना चाहते हैं?",
@@ -132,7 +135,7 @@ const fields = [
   { key: "cropType", label: "cropType", icon: "grid-outline" },
   { key: "area", label: "area", icon: "resize-outline" },
   { key: "plantingDate", label: "plantingDate", icon: "calendar-outline" },
-  { key: "harvestDate", label: "harvestDate", icon: "calendar" },
+  { key: "expectedHarvestDate", label: "harvestDate", icon: "calendar" },
   { key: "soilType", label: "soilType", icon: "earth-outline" },
   {
     key: "irrigationMethod",
@@ -142,16 +145,41 @@ const fields = [
   { key: "status", label: "status", icon: "checkmark-circle-outline" }
 ];
 
+const formatDate = (value) => {
+  if (!value) return "";
+
+  if (typeof value === "string") {
+    return value.includes("T") ? value.split("T")[0] : value;
+  }
+
+  return String(value);
+};
+
 const getCropValues = (crop) => ({
   cropName: crop?.cropName || crop?.name || "",
   cropType: crop?.cropType || crop?.category || "",
-  area: crop?.area?.toString() || "",
-  plantingDate: crop?.plantingDate || "",
-  harvestDate: crop?.harvestDate || "",
+  area: crop?.area !== undefined && crop?.area !== null
+    ? String(crop.area)
+    : "",
+  plantingDate: formatDate(crop?.plantingDate),
+  expectedHarvestDate: formatDate(
+    crop?.expectedHarvestDate || crop?.harvestDate
+  ),
   soilType: crop?.soilType || "",
   irrigationMethod: crop?.irrigationMethod || "",
   status: crop?.status || "Growing"
 });
+
+const extractCrop = (response) => {
+  const data = response?.data;
+
+  return (
+    data?.crop ||
+    data?.data?.crop ||
+    data?.data ||
+    data
+  );
+};
 
 export default function CropDetailsScreen({ navigation, route }) {
   const { i18n } = useTranslation();
@@ -165,51 +193,77 @@ export default function CropDetailsScreen({ navigation, route }) {
   const labels = translations[language] || translations.en;
 
   const initialCrop = route?.params?.crop || null;
+
   const cropId =
     route?.params?.cropId ||
     route?.params?.id ||
     initialCrop?._id ||
-    initialCrop?.id;
+    initialCrop?.id ||
+    null;
 
   const [crop, setCrop] = useState(initialCrop);
   const [formData, setFormData] = useState(
     getCropValues(initialCrop)
   );
 
-  const [loading, setLoading] = useState(!initialCrop);
+  const [loading, setLoading] = useState(Boolean(cropId));
+  const [loadFailed, setLoadFailed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const fetchCropDetails = useCallback(async () => {
     if (!cropId) {
-      if (!initialCrop) {
-        Alert.alert(labels.error, labels.notFound);
+      if (initialCrop) {
+        setCrop(initialCrop);
+        setFormData(getCropValues(initialCrop));
+        setLoadFailed(false);
+      } else {
+        setLoadFailed(true);
       }
+
       setLoading(false);
       return;
     }
 
     try {
-      const response = await api.get(`/crops/${cropId}`);
+      setLoading(true);
+      setLoadFailed(false);
 
-      const cropData =
-        response.data.crop ||
-        response.data.data ||
-        response.data;
+      // Backend route: GET /api/crops/:id
+      const response = await api.get(`/crops/${cropId}`, {
+        timeout: 15000
+      });
+
+      const cropData = extractCrop(response);
+
+      if (!cropData || typeof cropData !== "object" || !cropData._id && !cropData.id) {
+        // Some APIs may omit the ID in the response.
+        if (!cropData || typeof cropData !== "object" || !cropData.cropName) {
+          throw new Error("Invalid crop response");
+        }
+      }
 
       setCrop(cropData);
       setFormData(getCropValues(cropData));
     } catch (error) {
-      console.log("Fetch crop details error:", error.message);
+      console.log(
+        "Fetch crop details error:",
+        error.response?.data || error.message
+      );
 
-      if (!initialCrop) {
-        Alert.alert(labels.error, labels.loadError);
+      // Keep the crop passed by the previous screen if available.
+      if (initialCrop) {
+        setCrop(initialCrop);
+        setFormData(getCropValues(initialCrop));
+      } else {
+        setCrop(null);
+        setLoadFailed(true);
       }
     } finally {
       setLoading(false);
     }
-  }, [cropId]);
+  }, [cropId, initialCrop]);
 
   useEffect(() => {
     fetchCropDetails();
@@ -248,12 +302,12 @@ export default function CropDetailsScreen({ navigation, route }) {
 
       const payload = {
         cropName: formData.cropName.trim(),
-        cropType: formData.cropType,
+        cropType: formData.cropType.trim(),
         area: formData.area,
         plantingDate: formData.plantingDate,
-        harvestDate: formData.harvestDate,
-        soilType: formData.soilType,
-        irrigationMethod: formData.irrigationMethod,
+        expectedHarvestDate: formData.expectedHarvestDate,
+        soilType: formData.soilType.trim(),
+        irrigationMethod: formData.irrigationMethod.trim(),
         status: formData.status
       };
 
@@ -262,24 +316,26 @@ export default function CropDetailsScreen({ navigation, route }) {
         payload
       );
 
-      const updatedCrop =
-        response.data.crop ||
-        response.data.data ||
-        response.data;
+      const updatedCrop = extractCrop(response);
 
-      setCrop({
+      const finalCrop = {
         ...crop,
         ...payload,
         ...(updatedCrop && typeof updatedCrop === "object"
           ? updatedCrop
           : {})
-      });
+      };
 
+      setCrop(finalCrop);
+      setFormData(getCropValues(finalCrop));
       setEditing(false);
 
       Alert.alert(labels.success, labels.updateSuccess);
     } catch (error) {
-      console.log("Update crop error:", error.message);
+      console.log(
+        "Update crop error:",
+        error.response?.data || error.message
+      );
 
       Alert.alert(
         labels.error,
@@ -287,6 +343,37 @@ export default function CropDetailsScreen({ navigation, route }) {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    try {
+      setDeleting(true);
+
+      await api.delete(`/crops/${cropId}`);
+
+      Alert.alert(
+        labels.success,
+        labels.deleteSuccess,
+        [
+          {
+            text: "OK",
+            onPress: () => navigation.goBack()
+          }
+        ]
+      );
+    } catch (error) {
+      console.log(
+        "Delete crop error:",
+        error.response?.data || error.message
+      );
+
+      Alert.alert(
+        labels.error,
+        error.response?.data?.message || labels.deleteError
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -311,34 +398,6 @@ export default function CropDetailsScreen({ navigation, route }) {
         }
       ]
     );
-  };
-
-  const confirmDelete = async () => {
-    try {
-      setDeleting(true);
-
-      await api.delete(`/crops/${cropId}`);
-
-      Alert.alert(
-        labels.success,
-        labels.deleteSuccess,
-        [
-          {
-            text: "OK",
-            onPress: () => navigation.goBack()
-          }
-        ]
-      );
-    } catch (error) {
-      console.log("Delete crop error:", error.message);
-
-      Alert.alert(
-        labels.error,
-        error.response?.data?.message || labels.deleteError
-      );
-    } finally {
-      setDeleting(false);
-    }
   };
 
   const renderField = (field) => {
@@ -372,6 +431,7 @@ export default function CropDetailsScreen({ navigation, route }) {
             keyboardType={
               field.key === "area" ? "decimal-pad" : "default"
             }
+            autoCapitalize="sentences"
           />
         ) : (
           <Text style={styles.fieldValue}>
@@ -397,23 +457,34 @@ export default function CropDetailsScreen({ navigation, route }) {
     );
   }
 
-  if (!crop) {
+  if (loadFailed || !crop) {
     return (
       <View style={styles.centerContainer}>
         <Ionicons
           name="alert-circle-outline"
-          size={45}
+          size={48}
           color={COLORS.secondaryText}
         />
 
         <Text style={styles.loadingText}>
-          {labels.notFound}
+          {loadFailed ? labels.loadError : labels.notFound}
         </Text>
 
-        <CustomButton
-          title={labels.cancel}
+        <View style={styles.retryButton}>
+          <CustomButton
+            title={labels.retry}
+            onPress={fetchCropDetails}
+          />
+        </View>
+
+        <TouchableOpacity
+          style={styles.backButton}
           onPress={() => navigation.goBack()}
-        />
+        >
+          <Text style={styles.cancelButtonText}>
+            {labels.cancel}
+          </Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -423,6 +494,7 @@ export default function CropDetailsScreen({ navigation, route }) {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Header
           title={labels.title}
@@ -465,54 +537,56 @@ export default function CropDetailsScreen({ navigation, route }) {
           {fields.map(renderField)}
         </View>
 
-        {editing ? (
-          <View style={styles.buttonContainer}>
-            <CustomButton
-              title={saving ? labels.saving : labels.save}
-              onPress={handleSave}
-              disabled={saving}
-            />
+        <View style={styles.buttonContainer}>
+          {editing ? (
+            <>
+              <CustomButton
+                title={saving ? labels.saving : labels.save}
+                onPress={handleSave}
+                disabled={saving}
+              />
 
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={handleCancel}
-              disabled={saving}
-            >
-              <Text style={styles.cancelButtonText}>
-                {labels.cancel}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <View style={styles.buttonContainer}>
-            <CustomButton
-              title={labels.edit}
-              onPress={handleEdit}
-            />
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={handleCancel}
+                disabled={saving}
+              >
+                <Text style={styles.cancelButtonText}>
+                  {labels.cancel}
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <CustomButton
+                title={labels.edit}
+                onPress={handleEdit}
+              />
 
-            <TouchableOpacity
-              style={styles.deleteButton}
-              onPress={handleDelete}
-              disabled={deleting}
-            >
-              {deleting ? (
-                <ActivityIndicator color={COLORS.white} />
-              ) : (
-                <>
-                  <Ionicons
-                    name="trash-outline"
-                    size={19}
-                    color={COLORS.white}
-                  />
+              <TouchableOpacity
+                style={styles.deleteButton}
+                onPress={handleDelete}
+                disabled={deleting}
+              >
+                {deleting ? (
+                  <ActivityIndicator color={COLORS.white} />
+                ) : (
+                  <>
+                    <Ionicons
+                      name="trash-outline"
+                      size={19}
+                      color={COLORS.white}
+                    />
 
-                  <Text style={styles.deleteButtonText}>
-                    {labels.delete}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        )}
+                    <Text style={styles.deleteButtonText}>
+                      {labels.delete}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
       </ScrollView>
     </View>
   );
@@ -641,6 +715,21 @@ const styles = StyleSheet.create({
   buttonContainer: {
     marginTop: 25,
     gap: 12
+  },
+
+  retryButton: {
+    width: "100%",
+    marginTop: 5
+  },
+
+  backButton: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 14,
+    alignItems: "center",
+    width: "100%",
+    marginTop: 10
   },
 
   cancelButton: {

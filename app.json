@@ -13,11 +13,18 @@
       "package": "com.smartfarming.assistant",
       "adaptiveIcon": {
         "backgroundColor": "#EAF5EC"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.smartfarming.assistant"
+      "bundleIdentifier": "com.smartfarming.assistant",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow Smart Farming Assistant to convert your voice into text.",
+        "NSMicrophoneUsageDescription": "Allow Smart Farming Assistant to use the microphone for voice questions."
+      }
     },
     "plugins": [
       [
@@ -27,7 +34,22 @@
           "cameraPermission": "Allow Smart Farming Assistant to take crop photos."
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Smart Farming Assistant to use the microphone for voice questions.",
+          "speechRecognitionPermission": "Allow Smart Farming Assistant to convert your voice into text.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "655f5cbe-305b-4bc7-b296-9825660fc7a3"
+      }
+    }
   }
 }

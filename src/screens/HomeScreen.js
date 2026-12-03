@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 
 import COLORS from "../constants/colors";
+import Header from "../components/Header";
 import { useAuth } from "../context/AuthContext";
 
 const translations = {
@@ -34,7 +35,11 @@ const translations = {
       disease: "Disease Detection",
       diseaseSubtitle: "Check crop diseases",
       weather: "Weather",
-      weatherSubtitle: "Check weather updates"
+      weatherSubtitle: "Check weather updates",
+      finance: "Farm Finance",
+      financeSubtitle: "Track income and expenses",
+      schemes: "Government Schemes",
+      schemesSubtitle: "Explore farmer benefits"
     },
     tipTitle: "Farming Tip",
     tipDescription:
@@ -60,7 +65,11 @@ const translations = {
       disease: "रोग ओळख",
       diseaseSubtitle: "पिकांचे रोग तपासा",
       weather: "हवामान",
-      weatherSubtitle: "हवामानाची माहिती तपासा"
+      weatherSubtitle: "हवामानाची माहिती तपासा",
+      finance: "शेती आर्थिक नोंद",
+      financeSubtitle: "उत्पन्न आणि खर्च नोंदवा",
+      schemes: "शासकीय योजना",
+      schemesSubtitle: "शेतकऱ्यांसाठी लाभ जाणून घ्या"
     },
     tipTitle: "शेतीविषयक सल्ला",
     tipDescription:
@@ -86,7 +95,11 @@ const translations = {
       disease: "रोग पहचान",
       diseaseSubtitle: "फसलों के रोग जांचें",
       weather: "मौसम",
-      weatherSubtitle: "मौसम की जानकारी देखें"
+      weatherSubtitle: "मौसम की जानकारी देखें",
+      finance: "खेती का हिसाब",
+      financeSubtitle: "आय और खर्च का हिसाब रखें",
+      schemes: "सरकारी योजनाएं",
+      schemesSubtitle: "किसान योजनाओं के लाभ जानें"
     },
     tipTitle: "खेती का सुझाव",
     tipDescription:
@@ -123,6 +136,20 @@ const features = [
     color: "#1976D2",
     background: "#E5F2FF",
     screen: "Weather"
+  },
+  {
+    key: "finance",
+    icon: "wallet",
+    color: "#0D9488",
+    background: "#DDF7F2",
+    screen: "FarmFinance"
+  },
+  {
+    key: "schemes",
+    icon: "ribbon",
+    color: "#7C3AED",
+    background: "#F1EAFE",
+    screen: "GovernmentSchemes"
   }
 ];
 
@@ -130,7 +157,6 @@ export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
   const { i18n } = useTranslation();
 
-  // Read the currently selected language.
   const language = (
     i18n.resolvedLanguage ||
     i18n.language ||
@@ -184,9 +210,10 @@ export default function HomeScreen({ navigation }) {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      {/* Header */}
+
+      {/* Farmer Greeting */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.greetingContainer}>
           <Text style={styles.greeting}>
             {t.greeting}
           </Text>
@@ -308,7 +335,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 24
+    marginBottom: 24,
+    marginTop:30
+  },
+
+  greetingContainer: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10
   },
 
   greeting: {

@@ -25,27 +25,38 @@ import RegisterScreen from "../screens/RegisterScreen";
 // Main Screens
 import HomeScreen from "../screens/HomeScreen";
 import DashboardScreen from "../screens/DashboardScreen";
-import CropsScreen from "../screens/CropsScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import EventScreen from "../screens/EventScreen";
+import MarketScreen from "../screens/MarketScreen";
+import MarketPriceScreen from "../screens/MarketPriceScreen";
 
-// Other Screens
+// Crop Screens
+import CropsScreen from "../screens/CropsScreen";
 import AddCropScreen from "../screens/AddCropScreen";
 import CropDetailsScreen from "../screens/CropDetailsScreen";
+
+// Other Screens
 import AssistantScreen from "../screens/AssistantScreen";
 import DiseaseScreen from "../screens/DiseaseScreen";
 import WeatherScreen from "../screens/WeatherScreen";
 
+// Farm Finance Screens
+import FarmFinanceScreen from "../screens/FarmFinanceScreen";
+import AddFarmTransactionScreen from "../screens/AddFarmTransactionScreen";
+
+// Government Schemes Screens
+import GovernmentSchemesScreen from "../screens/GovernmentSchemesScreen";
+import GovernmentSchemeDetailsScreen from "../screens/GovernmentSchemeDetailsScreen";
+
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-// Navigation translations
 const navigationTranslations = {
   en: {
     home: "Home",
     dashboard: "Dashboard",
-    crops: "Crops",
     events: "Events",
+    market: "Market",
     profile: "Profile",
     loading: "Loading..."
   },
@@ -53,8 +64,8 @@ const navigationTranslations = {
   mr: {
     home: "मुख्यपृष्ठ",
     dashboard: "डॅशबोर्ड",
-    crops: "पिके",
     events: "कार्यक्रम",
+    market: "बाजारभाव",
     profile: "प्रोफाइल",
     loading: "लोड होत आहे..."
   },
@@ -62,14 +73,13 @@ const navigationTranslations = {
   hi: {
     home: "होम",
     dashboard: "डैशबोर्ड",
-    crops: "फसलें",
     events: "कार्यक्रम",
+    market: "मंडी भाव",
     profile: "प्रोफ़ाइल",
     loading: "लोड हो रहा है..."
   }
 };
 
-// Loading Screen
 function LoadingScreen() {
   const { i18n } = useTranslation();
 
@@ -110,8 +120,8 @@ function MainTabs() {
   const tabLabels = {
     Home: t.home,
     Dashboard: t.dashboard,
-    Crops: t.crops,
     Events: t.events,
+    Market: t.market,
     Profile: t.profile
   };
 
@@ -132,7 +142,7 @@ function MainTabs() {
         },
 
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: "600"
         },
 
@@ -144,21 +154,13 @@ function MainTabs() {
           if (route.name === "Home") {
             iconName = focused ? "home" : "home-outline";
           } else if (route.name === "Dashboard") {
-            iconName = focused
-              ? "grid"
-              : "grid-outline";
-          } else if (route.name === "Crops") {
-            iconName = focused
-              ? "leaf"
-              : "leaf-outline";
+            iconName = focused ? "grid" : "grid-outline";
           } else if (route.name === "Events") {
-            iconName = focused
-              ? "calendar"
-              : "calendar-outline";
+            iconName = focused ? "calendar" : "calendar-outline";
+          } else if (route.name === "Market") {
+            iconName = focused ? "pricetag" : "pricetag-outline";
           } else if (route.name === "Profile") {
-            iconName = focused
-              ? "person"
-              : "person-outline";
+            iconName = focused ? "person" : "person-outline";
           }
 
           return (
@@ -171,30 +173,11 @@ function MainTabs() {
         }
       })}
     >
-      <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-      />
-
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-      />
-
-      <Tab.Screen
-        name="Crops"
-        component={CropsScreen}
-      />
-
-      <Tab.Screen
-        name="Events"
-        component={EventScreen}
-      />
-
-      <Tab.Screen
-        name="Profile"
-        component={ProfileScreen}
-      />
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} />
+      <Tab.Screen name="Events" component={EventScreen} />
+      <Tab.Screen name="Market" component={MarketScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
@@ -202,20 +185,9 @@ function MainTabs() {
 // Authentication Navigation
 function AuthStack() {
   return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShown: false
-      }}
-    >
-      <Stack.Screen
-        name="Login"
-        component={LoginScreen}
-      />
-
-      <Stack.Screen
-        name="Register"
-        component={RegisterScreen}
-      />
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Register" component={RegisterScreen} />
     </Stack.Navigator>
   );
 }
@@ -223,39 +195,43 @@ function AuthStack() {
 // Main Application Navigation
 function AppStack() {
   return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShown: false
-      }}
-    >
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen
         name="MainTabs"
         component={MainTabs}
       />
 
+      {/* Crop Management */}
+      <Stack.Screen name="Crops" component={CropsScreen} />
+      <Stack.Screen name="AddCrop" component={AddCropScreen} />
+      <Stack.Screen name="CropDetails" component={CropDetailsScreen} />
+
+      {/* Other Features */}
+      <Stack.Screen name="Assistant" component={AssistantScreen} />
+      <Stack.Screen name="Disease" component={DiseaseScreen} />
+      <Stack.Screen name="Weather" component={WeatherScreen} />
+      <Stack.Screen name="MarketPrices" component={MarketPriceScreen} />
+
+      {/* Farm Finance */}
       <Stack.Screen
-        name="AddCrop"
-        component={AddCropScreen}
+        name="FarmFinance"
+        component={FarmFinanceScreen}
       />
 
       <Stack.Screen
-        name="CropDetails"
-        component={CropDetailsScreen}
+        name="AddFarmTransaction"
+        component={AddFarmTransactionScreen}
+      />
+
+      {/* Government Schemes */}
+      <Stack.Screen
+        name="GovernmentSchemes"
+        component={GovernmentSchemesScreen}
       />
 
       <Stack.Screen
-        name="Assistant"
-        component={AssistantScreen}
-      />
-
-      <Stack.Screen
-        name="Disease"
-        component={DiseaseScreen}
-      />
-
-      <Stack.Screen
-        name="Weather"
-        component={WeatherScreen}
+        name="GovernmentSchemeDetails"
+        component={GovernmentSchemeDetailsScreen}
       />
     </Stack.Navigator>
   );
@@ -271,11 +247,7 @@ export default function AppNavigator() {
 
   return (
     <NavigationContainer>
-      {isAuthenticated ? (
-        <AppStack />
-      ) : (
-        <AuthStack />
-      )}
+      {isAuthenticated ? <AppStack /> : <AuthStack />}
     </NavigationContainer>
   );
 }
